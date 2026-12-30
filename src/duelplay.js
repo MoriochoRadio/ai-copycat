@@ -34,10 +34,11 @@
 
   // ---- 한 경기: 세 판 먼저 이기기
   let aim = null, G = null;
-  function start(other) {
-    const S = A.S; A.sound.wake(); aim = aim || hands(); const n = F().played++ % 3; U.close(); G = A.fight = { arena: 1 + n, look: n, A: D.makeArena(1 + n), other: other || null, foe: null, won: 0, lost: 0, no: 0, phase: 'wait', t: 0, acc: 0, busy: 0, mine: [0, 0, 0], its: [0, 0, 0], items: null, scores: [] }; const g = G;
+  function start(other) { A.sound.wake(); aim = aim || hands(); aim.lock(); if (A.stage.yard) return begin(other); const w = $('wait'), t = w.textContent; w.textContent = '결투장을 여는 중이에요'; U.lay(() => { w.textContent = t; begin(other); }); } // 결투장을 처음 그릴 때는 잠깐 걸림
+  function begin(other) {
+    const S = A.S, n = F().played++ % 3; U.close(); G = A.fight = { arena: 1 + n, look: n, A: D.makeArena(1 + n), other: other || null, foe: null, won: 0, lost: 0, no: 0, phase: 'wait', t: 0, acc: 0, busy: 0, mine: [0, 0, 0], its: [0, 0, 0], items: null, scores: [] }; const g = G;
     A.msgs.dready = m => { if (G !== g) return; g.now = m.fighter; if (!g.foe) g.foe = other ? D.freeze(D.thaw(new D.Copy(), other.copy)) : m.fighter; round(); }; A.msgs.dround = learned; A.msgs.fail = m => { g.busy = 0; U.toast('분신이 잠깐 멈췄어요. 새로 고침하면 다시 배워요.'); };
-    A.race = null; A.stage.arena(g.A, g.look); A.stage.clearFx && A.stage.clearFx(); A.stage.fighter(0, U.me()); U.setMode('duel'); aim.clear(); aim.lock(); hud0(); A.ask({ cmd: 'dload', saved: S.fight.copy }); A.stage.eye && spawnView(g);
+    A.race = null; A.stage.arena(g.A, g.look); A.stage.clearFx && A.stage.clearFx(); A.stage.fighter(0, U.me()); U.setMode('duel'); aim.clear(); hud0(); A.ask({ cmd: 'dload', saved: S.fight.copy }); A.stage.eye && spawnView(g);
   }
   function hands() { const h = new Aim(); h.pads($('dStick'), $('dKnob'), $('dLook'), $('dFire'), $('dDashB'), $('dLoadB')); return h; }
   function spawnView(g) { g.M = new D.Match(g.A); g.p = g.M.f.map(copyOf); g.first = true; }
