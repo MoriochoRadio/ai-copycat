@@ -58,7 +58,7 @@ CC_PART(function (root) {
   };
 
   CC.makeTrack = function (spec) {
-    const T = { id: spec.id || 'r' + spec.seed, name: spec.name || '', theme: spec.theme || 0, seed: spec.seed || 1 };
+    const T = { id: spec.id || 'r' + spec.seed, name: spec.name || '', theme: spec.theme || 0, seed: spec.seed || 1, hillsIn: spec.hills, ptsIn: spec.pts };
     let p = spec.pts ? resample(ease(spline(spec.pts), spec.minR || 14)) : CC.randomShape(spec.seed);
     const r = CC.rng((spec.seed || 1) * 31 + 5), n = T.n = p.length, L = T.L = lengthOf(p), ds = T.ds = L / n;
     const k = T.k = blur(blur(curv(p), 3), 2);

@@ -2,7 +2,7 @@
 CC_PART(function (root) {
   'use strict';
   const CC = root.CC, clamp = CC.clamp, G = 9.81;
-  // 계획 = 4 m마다 "길의 어디를(d), 얼마나 빨리(v), 손브레이크를 당기나(hand)". Pilot은 그 계획대로 핸들과 페달을 밟습니다.
+  // 계획 = 4 m마다 "길의 어디를(d), 얼마나 빨리(v), 옆으로 미끄러지나(slip)". Pilot은 그 계획대로 핸들과 페달을 밟습니다.
   CC.Pilot = class {
     constructor(car, plan) { this.car = car; this.plan = plan; this.push = 0; this.slow = 1; this.hold = 0; this.stuck = 0; this.gas = 0; this.brake = 0; this.st = 0; }
     act(dt) {
@@ -12,13 +12,17 @@ CC_PART(function (root) {
       const head = c.a + c.beta * .5, al = CC.wrap(Math.atan2(dz, dx) - head), k = 2 * Math.sin(al) / Math.max(4, Math.hypot(dx, dz)), max = CC.steerMax(v);
       let st = (Math.atan(CC.CAR.wb * k) + k * v * v * .0046 - (c.r - k * v) * .045 * clamp(v / 14, 0, 1)) / max; st = clamp(st, -1, 1); this.st += clamp(st - this.st, -dt * 7, dt * 7); o.steer = this.st;
       // 앞쪽 몇 걸음의 계획 속도에서 지금 필요한 가감속을 거꾸로 셈
-      const u0 = at(p.v, v * .1) * this.slow, ua = at(p.v, v * .1 + 7) * this.slow, ub = at(p.v, v * .1 - 3) * this.slow; let ax = (ua * ua - ub * ub) / 20 + (u0 - v) * 3.2;
-      for (const m of [10 + v * .2, 18 + v * .5, 26 + v * .9]) { const u = at(p.v, m) * this.slow, q = (u * u - v * v) / (2 * m); if (q < -7.5) ax = Math.min(ax, q); }
-      const drag = (.62 * v * v + 13 * v) / 1180 + G * T.grade[c.i], room = Math.sqrt(Math.max(.05, 1 - Math.min(1, (v * c.r / (CC.GRIP * G * 1.08)) ** 2))), full = Math.min(9700, 285e3 / Math.max(8, v)) / 1180;
+      const u0 = at(p.v, v * .1), ua = at(p.v, v * .1 + 7), ub = at(p.v, v * .1 - 3); let ax = (ua * ua - ub * ub) / 20 + (u0 - v) * 3.2;
+      for (const m of [10 + v * .2, 18 + v * .5, 26 + v * .9]) { const u = at(p.v, m), q = (u * u - v * v) / (2 * m); if (q < -7.5) ax = Math.min(ax, q); }
+      if (this.slow < 1) ax = Math.min(ax, (this.slow - 1) * v * 2.2); const drag = (.62 * v * v + 13 * v) / 1180 + G * T.grade[c.i], room = Math.sqrt(Math.max(.05, 1 - Math.min(1, (v * c.r / (CC.GRIP * G * 1.08)) ** 2))), full = Math.min(9700, 285e3 / Math.max(8, v)) / 1180;
       let gas = 0, brake = 0; const need = ax + drag; if (need > 0) gas = clamp(need / full, 0, 1) * clamp(1.25 - Math.abs(c.beta) * 1.6, .3, 1); else if (need < -1) brake = clamp(-need / (1.1 * CC.GRIP * G), 0, .25 + .75 * room);
       if (gas > .82 && Math.abs(c.beta) < .2) gas = 1;
       this.gas += clamp(gas - this.gas, -dt * 9, dt * 6); this.brake += clamp(brake - this.brake, -dt * 10, dt * 7); o.gas = this.gas; o.brake = this.brake;
       o.hand = p.hand && v > 9 && at(p.hand, 1) > .5 && Math.abs(c.beta) < .55 ? 1 : 0;
+      if (p.slip && v > 9) { // 이 사람이 차를 미끄러뜨리던 곳이면, 손브레이크를 톡톡 당겨 그만큼 미끄러뜨림
+        const w = at(p.slip, v * .12), b = c.beta, turning = -Math.sign(w) === Math.sign(c.r) && Math.abs(c.r) > .12; this.tug = Math.max(0, (this.tug || 0) - dt);
+        if (Math.abs(w) > .09 && turning) { if (this.tug <= 0 && b * Math.sign(w) < Math.abs(w) * .75) this.tug = .1; if (this.tug > 0 && b * Math.sign(w) < Math.abs(w) * 1.05) o.hand = 1; }
+      }
       // 벽에 박혀 못 가면 뒤로 뺐다가 다시
       const rel = CC.wrap(c.a - T.a[c.i]); if (this.hold > 0) { this.hold -= dt; o.gas = 0; o.brake = 1; o.hand = 0; o.steer = clamp(rel * 3, -1, 1); if (Math.abs(rel) < .3 && c.vx < -1) this.hold = 0; }
       else { this.stuck = c.speed < 2 || Math.abs(rel) > 1.9 ? this.stuck + dt : 0; if (this.stuck > 1.4 && c.t > 2) { this.hold = 1.6; this.stuck = 0; } }

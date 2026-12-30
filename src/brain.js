@@ -43,8 +43,8 @@ CC_PART(function (root) {
     reset() { this.w = this.base.slice(); this.z = new Float32Array(Z); this.laps = []; this.mem = {}; this.sd = { d: .16, v: .045 }; this.seen = 0; this.corr = 1; this.heavy = [1]; this.metres = 0; }
     // 한 바퀴(또는 달리는 중인 바퀴)의 기록을 넣음. r.w가 0인 칸은 배우지 않음
     add(T, r, live) {
-      CC.features(T); const m = T.m, L = { T, d: new Float32Array(m), v: new Float32Array(m), hand: new Float32Array(m), w: new Float32Array(m), live: !!live }; let n = 0;
-      for (let i = 0; i < m; i++) { if (!(r.w[i] > 0) || !(r.v[i] > 1)) continue; const off = Math.abs(r.d[i]) > T.hm[i] + 1.2 || r.v[i] < T.vm[i] * .3 || Math.abs(r.rel[i]) > 1; L.d[i] = clamp(r.d[i] / T.hm[i], -1.5, 1.5); L.v[i] = clamp(Math.log(r.v[i] / T.vm[i]) / CC.LV, -4, 2); L.hand[i] = r.hand[i]; L.w[i] = off ? .12 * r.w[i] : r.w[i]; n++; }
+      CC.features(T); const m = T.m, L = { T, d: new Float32Array(m), v: new Float32Array(m), slip: new Float32Array(m), w: new Float32Array(m), live: !!live }; let n = 0;
+      for (let i = 0; i < m; i++) { if (!(r.w[i] > 0) || !(r.v[i] > 1)) continue; const off = r.v[i] < T.vm[i] * .3 || Math.abs(r.rel[i]) > 1.2 ? .1 : Math.abs(r.d[i]) > T.hm[i] + 1.2 ? .5 : 1; L.d[i] = clamp(r.d[i] / T.hm[i], -1.5, 1.5); L.v[i] = clamp(Math.log(r.v[i] / T.vm[i]) / CC.LV, -4, 2); L.slip[i] = clamp(r.beta[i] / .35, -2, 2); L.w[i] = off * r.w[i]; n++; }
       if (this.laps.length && this.laps[this.laps.length - 1].live) this.laps.pop(); L.n = n; if (n > 3) this.laps.push(L); if (this.laps.length > KEEP) this.laps.shift();
       if (!live) { this.seen += n / m; this.metres += n * T.dm; } this.confidence = this.seen + (live ? n / m : 0); return this;
     }
@@ -56,7 +56,7 @@ CC_PART(function (root) {
         const g = new Float32Array(this.w.length), gz = new Float32Array(Z), az = new CC.Adam(Z), aw = fine && new CC.Adam(this.w.length);
         for (let s = 0; s < steps; s++) {
           g.fill(0); gz.fill(0); let sum = 0;
-          for (let b = 0; b < B; b++) { const q = R[Math.floor(r() * R.length)], L = q[0], i = q[1], w = q[2], X = L.T.feats; forward(this.w, X, i * F, this.z, 0, h1, h2, y); e[0] = huber(y[0] - L.d[i], .35) * w; e[1] = huber(y[1] - L.v[i], .6) * w * .8; e[2] = (sig(y[2]) - L.hand[i]) * w * .25; sum += w; backward(this.w, g, X, i * F, this.z, 0, h1, h2, e, gz, 0, d1, d2); }
+          for (let b = 0; b < B; b++) { const q = R[Math.floor(r() * R.length)], L = q[0], i = q[1], w = q[2], X = L.T.feats; forward(this.w, X, i * F, this.z, 0, h1, h2, y); e[0] = huber(y[0] - L.d[i], .35) * w; e[1] = huber(y[1] - L.v[i], .6) * w * .8; e[2] = huber(y[2] - L.slip[i], .5) * w * .4; sum += w; backward(this.w, g, X, i * F, this.z, 0, h1, h2, e, gz, 0, d1, d2); }
           for (let i = 0; i < Z; i++) gz[i] += this.z[i] * sum * .003; const fade = 1 - .7 * s / steps; az.step(this.z, gz, (fine ? .01 : .09) * fade, 1 / sum);
           if (fine) { const pull = sum * .004; for (let i = 0; i < g.length; i++) g[i] += (this.w[i] - this.base[i]) * pull; aw.step(this.w, g, .0022 * fade, 1 / sum); }
         }
@@ -64,14 +64,14 @@ CC_PART(function (root) {
       run(o.styleSteps, false); if (R.length > 60 && o.fineSteps) run(o.fineSteps, true);
       this.remember(); return this;
     }
-    raw(T) { const X = CC.features(T), m = T.m, h1 = new Float32Array(H), h2 = new Float32Array(H), y = new Float32Array(O), P = { d: new Float32Array(m), v: new Float32Array(m), hand: new Float32Array(m) }; for (let i = 0; i < m; i++) { forward(this.w, X, i * F, this.z, 0, h1, h2, y); P.d[i] = y[0]; P.v[i] = y[1]; P.hand[i] = sig(y[2]); } return P; }
+    raw(T) { const X = CC.features(T), m = T.m, h1 = new Float32Array(H), h2 = new Float32Array(H), y = new Float32Array(O), P = { d: new Float32Array(m), v: new Float32Array(m), slip: new Float32Array(m) }; for (let i = 0; i < m; i++) { forward(this.w, X, i * F, this.z, 0, h1, h2, y); P.d[i] = y[0]; P.v[i] = y[1]; P.slip[i] = y[2]; } return P; }
     remember() { // 이 길에서 신경망의 짐작과 늘 어긋나는 만큼을 따로 외우고, 바퀴마다 흔들리는 폭도 잼
       const by = {}; this.laps.forEach((L, j) => { (by[L.T.id] = by[L.T.id] || { T: L.T, laps: [] }).laps.push([L, Math.pow(.8, this.laps.length - 1 - j)]); }); let sd = 0, sv = 0, sw = 0, c1 = 0, c0 = 0; const heavy = [];
       for (const id in by) {
-        const T = by[id].T, m = T.m, P = this.raw(T), M = this.mem[id] = { T }; for (const f of ['d', 'v', 'hand']) {
+        const T = by[id].T, m = T.m, P = this.raw(T), M = this.mem[id] = { T }; for (const f of ['d', 'v', 'slip']) {
           const num = new Float64Array(m), den = new Float64Array(m); for (const [L, a] of by[id].laps) for (let i = 0; i < m; i++) if (L.w[i] > 0) { const w = a * L.w[i]; num[i] += w * clamp(L[f][i] - P[f][i], -1.2, 1.2); den[i] += w; }
-          const N = CC.blur(num, 2), D = CC.blur(den, 2); M[f] = Float32Array.from(N, (v, i) => v / (D[i] + (f === 'hand' ? .6 : .45)));
-          if (f !== 'hand') for (const [L, a] of by[id].laps) { // 자기 자신은 빼고 비교한 어긋남
+          const N = CC.blur(num, 2), D = CC.blur(den, 2); M[f] = Float32Array.from(N, (v, i) => v / (D[i] + .45));
+          if (f !== 'slip') for (const [L, a] of by[id].laps) { // 자기 자신은 빼고 비교한 어긋남
             let q = 0, qn = 0, prev = 0, pi = -9; const u = f === 'd' ? .16 : .3;
             for (let i = 0; i < m; i++) if (L.w[i] > .5) { const w = a * L.w[i], res = L[f][i] - P[f][i], oth = Math.max(0, D[i] - w * .4), e = clamp(res - (N[i] - w * .4 * res) / (oth + .45), -1, 1); if (f === 'd') { sd += e * e * a; sw += a; if (pi === i - 1) { c1 += e * prev; c0 += prev * prev; } prev = e; pi = i; } else sv += e * e * a; q += (e / u) ** 2; qn++; if (qn === 24) { heavy.push(Math.sqrt(q / 24)); q = qn = 0; } }
           }
@@ -81,14 +81,31 @@ CC_PART(function (root) {
     }
     // 이번 바퀴의 계획. 사람처럼 바퀴마다 조금씩 다름. shaky = 아직 못 배운 만큼의 비틀거림
     plan(T, o) {
-      o = Object.assign({ seed: 1, noise: 1, memory: true }, o); const P = this.raw(T), m = T.m, M = o.memory && this.mem[T.id], r = CC.rng(o.seed * 7717 + 3), out = { d: new Float32Array(m), v: new Float32Array(m), hand: new Float32Array(m) };
+      o = Object.assign({ seed: 1, noise: 1, memory: true }, o); const P = this.raw(T), m = T.m, M = o.memory && this.mem[T.id], r = CC.rng(o.seed * 7717 + 3), out = { d: new Float32Array(m), v: new Float32Array(m), slip: new Float32Array(m) };
       const wave = (span) => { const k = Math.max(2, Math.round(m * T.dm / span)), a = Array.from({ length: k }, () => CC.gauss(r) * this.heavy[Math.floor(r() * this.heavy.length)]); return i => { const q = i / m * k, j = Math.floor(q), t = q - j, s = t * t * (3 - 2 * t); return (a[j % k] * (1 - s) + a[(j + 1) % k] * s) * 1.18; }; };
       const span = clamp(-2.2 * T.dm / Math.log(this.corr), 14, 70), nd = wave(span), nv = wave(Math.max(40, span)), shy = o.shaky == null ? Math.exp(-(this.confidence || 0) * 5) : o.shaky, ph = r() * 9;
       for (let i = 0; i < m; i++) {
         let d = P.d[i] + (M ? M.d[i] : 0), v = P.v[i] + (M ? M.v[i] : 0); d += nd(i) * this.sd.d * o.noise; v += nv(i) * this.sd.v * o.noise;
-        d = d * (1 - shy) + shy * Math.sin(i * .23 + ph) * .34; let u = T.vm[i] * Math.exp(v * CC.LV); u = u * (1 - shy) + shy * Math.min(T.vm[i] * .62, 24) * (1 + .1 * Math.sin(i * .11)); out.d[i] = clamp(d, -1.3, 1.3) * T.hm[i]; out.v[i] = clamp(u, 5, 80); out.hand[i] = (P.hand[i] + (M ? M.hand[i] : 0)) * (1 - shy);
+        d = d * (1 - shy) + shy * Math.sin(i * .23 + ph) * .34; let u = T.vm[i] * Math.exp(v * CC.LV); u = u * (1 - shy) + shy * Math.min(T.vm[i] * .62, 24) * (1 + .1 * Math.sin(i * .11)); out.d[i] = clamp(d, -1.3, 1.3) * T.hm[i]; out.v[i] = clamp(u, 5, 80); out.slip[i] = clamp((P.slip[i] + (M ? M.slip[i] : 0)) * .35, -.7, .7) * (1 - shy);
       }
       return out;
     }
+  };
+});
+// 옆에 다른 차가 있을 때의 버릇: 뒤차를 막나, 앞차를 얼마나 비켜서 지나가나. 둘 다 내 주행에서 숫자 하나씩으로 배움
+CC_PART(function (root) {
+  'use strict';
+  const CC = root.CC, clamp = CC.clamp;
+  CC.Craft = class {
+    constructor(o) { this.o = Object.assign({ bxy: 0, bxx: 0, pxy: 0, pxx: 0, n: 0, bump: 0, pass: 0 }, o); }
+    get block() { return clamp((this.o.bxy + .12 * 14) / (this.o.bxx + 14), -.4, .9); } // 1이면 뒤차 앞을 그대로 가로막음
+    get wide() { return clamp((this.o.pxy + .85 * 14) / (this.o.pxx + 14), .6, 1.4); } // 1이면 앞차 옆을 딱 부딪치지 않을 만큼 비킴
+    static view(me, op, usual) { const L = me.T.L; let g = op.s - me.s; if (g > L / 2) g -= L; if (g < -L / 2) g += L; const x = op.d - usual, need = 2.25; if (g < -4 && g > -20 && op.speed > me.speed - 2) return { k: 'b', x: clamp(x, -4, 4) }; if (g > -4 && g < 24) { const r = need - Math.abs(x); if (r > 0) return { k: 'p', x: (x > 0 ? -1 : 1) * r, g }; } return null; }
+    // 사람이 평소 줄(usual)에서 얼마나 벗어났는지로 배움
+    note(me, op, usual) { const q = CC.Craft.view(me, op, usual), o = this.o; if (!q) return; const y = clamp(me.d - usual, -5, 5), f = .995; if (q.k === 'b') { o.bxy = o.bxy * f + q.x * y; o.bxx = o.bxx * f + q.x * q.x; } else { o.pxy = o.pxy * f + q.x * y; o.pxx = o.pxx * f + q.x * q.x; } o.n++; }
+    // 바로 앞이 막혔으면 들이받지 않게 속도를 맞춤(누구나 하는 바탕 실력)
+    ease(me, op) { let g = op.s - me.s; const L = me.T.L; if (g > L / 2) g -= L; if (g < -L / 2) g += L; if (g < 3 || g > 26 || Math.abs(op.d - me.d) > 1.95) return 1; const close = me.speed - op.speed; return close > 0 && g < 5.2 + close * 1.1 ? clamp(op.speed / Math.max(1, me.speed) + (g - 5) * .02, .3, 1) : 1; }
+    // 분신이 평소 줄에서 옆으로 옮길 만큼
+    push(me, op, usual, now, dt) { const q = CC.Craft.view(me, op, usual); let want = 0; if (q) want = q.k === 'b' ? q.x * this.block : q.x * this.wide; const hw = me.T.hw[me.i] - .9; want = clamp(usual + want, -hw, hw) - clamp(usual, -hw, hw); return now + clamp(want - now, -dt * 3.6, dt * 3.6); }
   };
 });
