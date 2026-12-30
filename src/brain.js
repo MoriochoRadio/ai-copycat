@@ -54,7 +54,7 @@ CC_PART(function (root) {
     // 사람은 늘 그대로가 아님. 평소 흔들리는 폭보다 훨씬 다르게 달렸으면 예전 바퀴를 덜 믿음
     shift(L) {
       const M = this.mem[L.T.id]; if (!M || this.seen < 1.5 || L.n < L.T.m * .8) return; const P = this.raw(L.T); let d = 0, v = 0, n = 0; for (let i = 0; i < L.T.m; i++) if (L.w[i] > .5) { d += Math.abs(L.d[i] - P.d[i] - M.d[i]); v += Math.abs(L.v[i] - P.v[i] - M.v[i]); n++; } if (!n) return;
-      this.odd = Math.sqrt(((d / n / (this.sd.d * .8 + .02)) ** 2 + (v / n / (this.sd.v * .8 + .03)) ** 2) / 2); const k = this.odd > 1.45 ? clamp((1.45 / this.odd) ** 3, .12, 1) : 1; for (const q of this.laps) q.k = (q.k == null ? 1 : q.k) * k;
+      this.odd = Math.sqrt(((d / n / (this.sd.d * .8 + .02)) ** 2 + (v / n / (this.sd.v * .8 + .03)) ** 2) / 2); const k = this.odd > 1.45 ? clamp((1.45 / this.odd) ** 3, .12, 1) : 1; for (const q of this.laps) q.k = (q.k == null ? 1 : q.k) * k; if (k < 1) { this.w = this.base.slice(); this.z.fill(0); } // 굳은 버릇을 풀고 처음부터 다시 맞춤
     }
     age(j, f) { const q = this.laps[j].k; return Math.pow(f, this.laps.length - 1 - j) * (q == null ? 1 : q); }
     rows() { const R = []; this.laps.forEach((L, j) => { const age = this.age(j, .84); for (let i = 0; i < L.T.m; i++) if (L.w[i] > 0) R.push([L, i, age * L.w[i]]); }); return R; }

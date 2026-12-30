@@ -2,7 +2,7 @@
 CC_PART(function (root) {
   'use strict';
   const CC = root.CC, clamp = CC.clamp, wrap = CC.wrap, TAU = Math.PI * 2, D = CC.Duel = {};
-  const DT = D.DT = 1 / 60, TICK = D.TICK = 6, R0 = .45, MAG = D.MAG = 24, EYE = D.EYE = 1.62, RATE = .115, RELOAD = 1.55, W = 17, H = 13; D.W = W; D.H = H; D.SECONDS = 60; D.HEAR = 3; D.ODD = .95;
+  const DT = D.DT = 1 / 60, TICK = D.TICK = 6, R0 = .45, MAG = D.MAG = 24, EYE = D.EYE = 1.62, RATE = .115, RELOAD = 1.55, W = 17, H = 13; D.W = W; D.H = H; D.SECONDS = 60; D.HEAR = 3; D.ODD = .9;
   // 투기장: 가운데를 중심으로 반 바퀴 돌리면 똑같은 모양. 상자는 [x, z, 반폭, 반깊이, 높이, 종류]
   D.makeArena = function (seed) {
     for (let t = 0; t < 400; t++) {
@@ -95,7 +95,7 @@ CC_PART(function (root) {
     reset() { this.w = this.base.slice(); this.z = new Float32Array(NZ); this.top = null; this.logs = []; this.hand = Object.assign({}, HAND); this.rounds = 0; }
     add(log) { this.logs.push(log); if (this.logs.length > 12) this.logs.shift(); this.rounds++; return this; }
     // 방금 판이 분신의 짐작과 많이 달랐으면(gap) 예전 판을 덜 믿음. 사람은 하면서 바뀌므로
-    shift(gap) { this.odd = gap; const k = gap > D.ODD ? clamp((D.ODD / gap) ** 3, .15, 1) : 1; for (const L of this.logs) L.k = (L.k == null ? 1 : L.k) * k; return this; }
+    shift(gap) { this.odd = gap; const k = gap > D.ODD ? clamp((D.ODD / gap) ** 5, .06, .6) : 1; for (const L of this.logs) L.k = (L.k == null ? 1 : L.k) * k; if (k < 1) { this.w = this.base.slice(); this.z.fill(0); } /* 굳은 버릇을 풀고 처음부터 다시 맞춤 */ return this; }
     learn(o) {
       o = Object.assign({ styleSteps: 90, fineSteps: 170, batch: 160, seed: 1 }, o); const R = []; this.logs.forEach((L, j) => { const age = Math.pow(.88, this.logs.length - 1 - j) * (L.k == null ? 1 : L.k); L.X.forEach((x, i) => R.push([x, L.Y[i], age * (x[0] > .5 ? 2.2 : 1)])); }); if (R.length < 15) return this; this.hand = D.fitHand(this.logs.map(L => L.eye)); const lo = this.logs.flatMap(L => L.loads || []); this.top = lo.length > 1 ? Math.max(...lo) : null; /* 장전은 드문 일이라, 총알이 이보다 많이 남았을 때는 안 하는 것만 따로 외움 */ const r = CC.rng(o.seed * 91 + R.length), S = D.trainer(this.w.length);
       for (const [steps, fine] of [[o.styleSteps, false], [o.fineSteps, true]]) { const az = new CC.Adam(NZ), aw = new CC.Adam(this.w.length), gz = new Float32Array(NZ); for (let s = 0; s < steps; s++) { S.g.fill(0); gz.fill(0); let sum = 0; for (let b = 0; b < o.batch; b++) { const q = R[Math.floor(r() * R.length)]; S.row(this.w, q[0], q[1], this.z, 0, gz, q[2]); sum += q[2]; } for (let i = 0; i < NZ; i++) gz[i] += this.z[i] * sum * .006; const fade = 1 - .7 * s / steps; az.step(this.z, gz, (fine ? .01 : .07) * fade, 1 / sum); if (fine) { for (let i = 0; i < S.g.length; i++) S.g[i] += (this.w[i] - this.base[i]) * sum * .006; aw.step(this.w, S.g, .0016 * fade, 1 / sum); } } } return this;
