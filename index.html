@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>판박이: 나를 베끼는 AI 레이싱</title>
+<meta name="description" content="달릴수록 내 운전 버릇을 배워 나를 닮아 가는 분신과 겨루는 3D 웹 게임. 설치도 로그인도 없습니다.">
+<meta name="theme-color" content="#bfd3e2">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23bfd3e2'/%3E%3Ccircle cx='26' cy='32' r='17' fill='%23fff' stroke='%2316264c' stroke-width='5'/%3E%3Ccircle cx='40' cy='32' r='17' fill='%23e8336d' stroke='%2316264c' stroke-width='5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gasoek+One&family=Gothic+A1:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body data-mode="load">
+<canvas id="view" aria-label="경주 화면"></canvas>
+
+<div id="hud" aria-hidden="true">
+  <div class="chip laps"><b id="hLap">1/3</b><span id="hTime">0:00.0</span><i id="hBest"></i></div>
+  <div class="chip like"><canvas id="hRound" width="144" height="144"></canvas><div><small>닮은 정도</small><b id="hLike">0%</b><span id="hNote">나를 보는 중</span></div></div>
+  <div id="hGap" class="gap"></div>
+  <canvas id="hMap" width="280" height="280"></canvas>
+  <div class="speed"><b id="hSpeed">0</b><span>km/h</span><div class="pedals"><i id="hGas"></i><i id="hBrake"></i></div></div>
+  <div id="count"></div>
+  <div id="toast" role="status"></div>
+  <div class="tools"><button id="tCam" type="button">시점</button><button id="tReset" type="button">길로 돌아오기</button><button id="tPause" type="button">멈춤</button></div>
+  <div id="pads"><div id="pSteer"><i id="pKnob"></i><span>끌어서 핸들</span></div><div class="right"><button id="pHand" type="button">미끄럼</button><button id="pBrake" type="button">브레이크</button><button id="pGas" type="button">가속</button></div></div>
+</div>
+
+<main id="home">
+  <h1><canvas id="title" width="900" height="300" role="img" aria-label="판박이"></canvas></h1>
+  <p id="state" class="lead"></p>
+  <div id="tracks" role="radiogroup" aria-label="달릴 길"></div>
+  <button id="go" class="big" type="button">달리기</button>
+  <nav id="menu">
+    <button id="mQuiz" type="button"><b>진짜 나 찾기</b><span id="mQuizS"></span></button>
+    <button id="mNew" type="button"><b>처음 보는 길</b><span>분신이 내 기록을 미리 맞혀요</span></button>
+    <button id="mCard" type="button"><b>내 버릇</b><span>분신은 얼마나 따라 했을까</span></button>
+    <button id="mGarage" type="button"><b>차고</b><span>번호, 색, 어제의 나, 친구 분신</span></button>
+  </nav>
+  <p class="foot">주행 기록과 분신은 이 브라우저에만 남아요. <button id="mSet" class="link" type="button">설정</button></p>
+</main>
+
+<div id="quiz" hidden>
+  <div class="qtop"><b id="qNo"></b><span id="qAsk">둘 중 하나는 내가 달린 바퀴, 하나는 분신이에요</span><button id="qOut" class="link" type="button">그만하기</button></div>
+  <button id="qA" class="pick" type="button">이쪽이 나</button><button id="qB" class="pick" type="button">이쪽이 나</button>
+  <div id="qRes" hidden></div>
+</div>
+
+<section id="sheet" role="dialog" aria-modal="true" aria-labelledby="sTitle" hidden><div class="paper"><h2 id="sTitle"></h2><div id="sBody"></div><div id="sBtns"></div></div></section>
+<div id="wait" role="status">길을 깔고 있어요</div>
+<input id="file" type="file" accept=".json,application/json" hidden>
+<script src="vendor/three.min.js?v=1"></script>
+<script src="src/part.js?v=1"></script>
+<script src="data/base.js?v=1"></script>
+<script src="src/track.js?v=1"></script>
+<script src="src/car.js?v=1"></script>
+<script src="src/driver.js?v=1"></script>
+<script src="src/brain.js?v=1"></script>
+<script src="src/style.js?v=1"></script>
+<script src="src/worker.js?v=1"></script>
+<script src="src/world.js?v=1"></script>
+<script src="src/carmesh.js?v=1"></script>
+<script src="src/render.js?v=1"></script>
+<script src="src/flat.js?v=1"></script>
+<script src="src/sound.js?v=1"></script>
+<script src="src/play.js?v=1"></script>
+<script src="src/app.js?v=1"></script>
+</body>
+</html>

@@ -41,7 +41,7 @@
       for (let i = 0; i < this.max; i++) { if (this.pa[i * 2] <= 0) continue; const f = Math.exp(-dt * 1.5); this.pp[i * 3] += this.pv[i * 4] * dt; this.pp[i * 3 + 1] += this.pv[i * 4 + 1] * dt; this.pp[i * 3 + 2] += this.pv[i * 4 + 2] * dt; this.pv[i * 4] *= f; this.pv[i * 4 + 1] *= f; this.pv[i * 4 + 2] *= f; this.pa[i * 2 + 1] += dt * 2.3; this.pa[i * 2] = Math.max(0, this.pa[i * 2] - dt * this.pv[i * 4 + 3] * .75); }
       const A = this.smoke.geometry.attributes; A.position.needsUpdate = A.a.needsUpdate = A.tint.needsUpdate = true; if (dirty) { this.skid.geometry.attributes.position.needsUpdate = this.skid.geometry.attributes.o.needsUpdate = true; }
     }
-    place(i, c, dt) { const T = this.T, s = c.s, y = CC.roadYat(T, s, c.d), rel = c.a - CC.sample(T.a, s, T.ds), g = CC.sample(T.grade, s, T.ds), b = CC.sample(T.bank, s, T.ds), i0 = c.i == null ? Math.floor(s / T.ds) % T.n : c.i, r2 = c.a - T.a[i0], cs = Math.cos(r2), sn = Math.sin(r2); const bump = c.grass > .2 ? (Math.random() - .5) * .035 * Math.min(1, Math.abs(c.vx) / 18) : 0; this.cars[i].pose(c, y + bump, Math.atan(g * cs + -b * sn), Math.atan(-(b * cs) - g * sn) * -1 * -1 + bump * .5, dt); }
+    place(i, c, dt) { const T = this.T, s = c.s, y = CC.roadYat(T, s, c.d), g = CC.sample(T.grade, s, T.ds), b = CC.sample(T.bank, s, T.ds), i0 = c.i == null ? Math.floor(s / T.ds) % T.n : c.i, r2 = c.a - T.a[i0], cs = Math.cos(r2), sn = Math.sin(r2); const bump = c.grass > .2 ? (Math.random() - .5) * .035 * Math.min(1, Math.abs(c.vx) / 18) : 0; this.cars[i].pose(c, y + bump, Math.atan(g * cs + -b * sn), Math.atan(b * cs + g * sn) + bump * .5, dt); }
 
     // 카메라. mode: chase 뒤에서, hood 보닛에서, side 옆에서, tv 길가에서
     follow(c, dt, mode, o) {

@@ -53,8 +53,8 @@
   }
   // amount 0~1: 데칼이 얼마나 옮겨 붙었나. 붙은 조각의 가장자리에는 투명 필름 자국이 남음
   CC.paintLivery = function (canvas, l, num, amount, who) {
-    canvas.width = W; canvas.height = H; const g = canvas.getContext('2d'), whole = amount == null || amount >= .995; g.fillStyle = whole ? l.base : '#9aa3aa'; g.fillRect(0, 0, W, H);
-    if (!whole) { g.fillStyle = '#8b949c'; for (const [x, y] of [[250, .3], [690, .2], [890, .34], [130, .2]]) { g.beginPath(); g.ellipse(x, H * y, 90, 60, .3, 0, 7); g.fill(); } }
+    canvas.width = W; canvas.height = H; const g = canvas.getContext('2d'), whole = amount == null || amount >= .995; g.fillStyle = whole ? l.base : '#737d86'; g.fillRect(0, 0, W, H);
+    if (!whole) { g.fillStyle = '#69727b'; for (const [x, y] of [[250, .3], [690, .2], [890, .34], [130, .2]]) { g.beginPath(); g.ellipse(x, H * y, 90, 60, .3, 0, 7); g.fill(); } }
     const d = CC.canvas(W, H), k = d.getContext('2d'); k.fillStyle = l.base; k.fillRect(0, 0, W, H); drawDecals(k, l, num, who);
     if (whole) g.drawImage(d, 0, 0);
     else if (amount > .01) { // 문질러 붙인 자국처럼: 얼룩덜룩한 조각부터
@@ -77,11 +77,11 @@
     put(box(.34, .028, 1.86), dark, [2.12, .17, 0]); put(box(.5, .05, 1.3), dark, [-2.02, .24, 0], [0, 0, -.2]); put(box(.05, .03, .5), tail, [-2.175, .68, 0]);
     for (const s of [-1, 1]) { put(box(.16, .24, .035), dark, [-1.86, 1.02, s * .5], [0, 0, .2]); put(box(.42, .2, .025), dark, [-1.95, 1.17, s * .87]); put(new THREE.CylinderGeometry(.05, .05, .14, 12).rotateZ(Math.PI / 2), metal, [-2.2, .33, s * .14]); } put(plain(box(.34, .032, 1.74)), paint, [-1.95, 1.16, 0], [0, 0, .11]);
     const wheels = []; for (const a of AX) for (const s of [-1, 1]) { const hub = new THREE.Group(), w = new THREE.Group(); hub.position.set(a, WR, s * TRACKW); put(S.tyre, rubber, null, null, null, w); put(S.rim, metal, null, null, null, w); for (let k = 0; k < 10; k++) { const sp = put(S.spoke, metal, [0, 0, s * .085], [0, 0, k * Math.PI / 5 + (k % 2) * .16], null, w); sp.castShadow = false; } put(S.disc, dark, [0, 0, s * -.02], null, null, w); hub.add(w); g.add(hub); wheels.push({ hub, w, front: a > 0 }); }
-    if (quality < 1) g.traverse(o => { o.receiveShadow = false; }); let spin = 0, last = '';
+    if (quality < 1) g.traverse(o => { o.receiveShadow = false; }); let spin = 0, last = '', args = null;
     const C = { group: g, body, wheels, mats: { paint, glass, tail, head }, tail,
-      dress(l, num, amount, who) { const key = [l.name, num, amount == null ? 1 : Math.round(amount * 50), who].join(); if (key === last) return; last = key; CC.paintLivery(canvas, l, num, amount, who); map.dispose(); map.needsUpdate = true; },
+      dress(l, num, amount, who) { const key = [l.name, num, amount == null ? 1 : Math.round(amount * 50), who].join(); if (key === last) return; last = key; args = [l, num, amount, who]; CC.paintLivery(canvas, l, num, amount, who); map.dispose(); map.needsUpdate = true; },
       pose(c, y, pitch, roll, dt) { g.position.set(c.x, y, c.z); g.rotation.order = 'YZX'; g.rotation.set(roll, -c.a, pitch); spin -= (c.vx || 0) / WR * dt; for (const w of wheels) { w.w.rotation.z = spin; w.hub.rotation.y = w.front ? -(c.delta || 0) : 0; } const lean = clamp((c.ay || 0) * .0042, -.055, .055), dive = clamp((c.ax || 0) * .0032, -.045, .035); body.rotation.x += (lean - body.rotation.x) * Math.min(1, dt * 8); body.rotation.z += (dive - body.rotation.z) * Math.min(1, dt * 8); tail.emissiveIntensity = c.brakeOn > .08 ? 3.2 : .45; },
-      dispose() { map.dispose(); } };
+      redress() { if (args) { last = ''; C.dress(...args); } }, dispose() { map.dispose(); } };
     return C;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : self);
