@@ -1,10 +1,10 @@
 // 뒤에서 배우고 재는 일꾼. 화면이 끊기지 않게 학습과 모의 주행을 여기서 합니다.
 CC_PART(function (root) {
   'use strict';
-  const CC = root.CC, CROWD = 16, mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+  const CC = root.CC, CROWD = 16, clamp = CC.clamp, mean = a => a.reduce((x, y) => x + y, 0) / a.length;
   const small = r => { const o = {}; for (const k of ['d', 'v', 'beta', 'gas', 'brake', 'steer', 'hand', 't', 'rel', 'w']) o[k] = r[k]; o.time = r.time; o.taps = r.taps; return o; };
   CC.makeCoach = function (post) {
-    const tracks = {}; let copy = new CC.Copy(), T = null, seedN = 1, before = null, self = {}, pairs = {};
+    const tracks = {}; let copy = new CC.Copy(), T = null, seedN = 1, before = null, self = {}, pairs = {}, duel = CC.Duel ? new CC.Duel.Copy() : null, dp = [];
     const get = spec => { const id = CC.trackId(spec); if (!tracks[id]) { const t = tracks[id] = CC.makeTrack(spec); CC.features(t); } return tracks[id]; };
     // 남들: 연습용 운전자 열여섯 명이 이 길을 달린 기록
     const crowd = t => { if (!t.crowd) { const r = CC.rng(t.n * 7 + 1); t.crowd = []; for (let i = 0; t.crowd.length < CROWD && i < 30; i++) { const q = CC.randomPlanner(r), p = CC.planOf(t, q, r), L = CC.drive(t, c => new CC.Pilot(c, p), 1, { rolling: true })[0]; if (L && L.ok) t.crowd.push(small(L)); } t.crowdHabits = t.crowd.map(L => CC.habits(t, L)); } return t.crowd; };
@@ -12,6 +12,7 @@ CC_PART(function (root) {
     const freeze = () => { const c = Object.create(CC.Copy.prototype); Object.assign(c, copy, { w: copy.w.slice(), z: copy.z.slice(), mem: Object.assign({}, copy.mem), sd: Object.assign({}, copy.sd), laps: copy.laps.slice() }); return c; };
     const plan = (seed, extra) => { const p = copy.plan(T, Object.assign({ seed }, extra)), m = copy.plan(T, { noise: 0, shaky: 0 }); return { d: p.d, v: p.v, slip: p.slip, mean: m.d }; };
     const state = () => ({ z: Array.from(copy.z), sd: copy.sd, corr: copy.corr, seen: copy.seen, metres: copy.metres, confidence: copy.confidence || 0 });
+    const tidy = o => { const q = {}; for (const k in o) q[k] = o[k] == null ? null : +(+o[k]).toFixed(3); return q; }, sumUp = l => Object.assign(CC.Duel.meanSum(l), { n: l.reduce((a, o) => a + o.n, 0) }), pairsIn = l => Array.isArray(l) ? l.slice(-5).map(p => ({ mine: tidy(p.mine), own: (p.own || []).map(tidy), knew: !!p.knew, all: (p.all || []).map(tidy) })).filter(p => p.own.length && p.all.length === 14) : [];
     const act = {
       load(m) { copy = new CC.Copy(); if (m.saved) CC.thaw(copy, m.saved, get); post({ type: 'loaded', state: state() }); },
       track(m) { T = get(m.spec); crowd(T); before = null; self[T.id] = self[T.id] || []; post({ type: 'track', id: T.id, plan: plan(m.seed || 1), crowdTime: mean(T.crowd.map(c => c.time)), state: state() }); },
@@ -33,7 +34,14 @@ CC_PART(function (root) {
       },
       judge(m) { const g = m.guess.map(s => CC.lapGap(T, s, m.r, m.r.w).all), o = crowd(T).map(s => CC.lapGap(T, s, m.r, m.r.w).all), a = CC.meanHabits(T, m.guess), b = CC.habits(T, m.r); post({ type: 'judge', like: CC.likeness(mean(g), mean(o), Math.min(mean(o) * .72, 1.2)), rank: 1 + o.filter(v => v < mean(g)).length, of: o.length + 1, corners: T.corners.map((c, i) => ({ no: c.no, mine: b.corners[i], guess: a.corners[i] })) }); },
       other(m) { const c = new CC.Copy(); CC.thaw(c, m.saved, get); c.confidence = 9; T = get(m.spec); const plans = []; for (let i = 0; i < (m.laps || 4); i++) { const p = c.plan(T, { seed: m.seed + i, shaky: 0 }); plans.push({ d: p.d, v: p.v, slip: p.slip }); } post({ type: 'other', id: T.id, plans }); },
-      forget() { copy = new CC.Copy(); self = {}; pairs = {}; before = null; post({ type: 'forgot', plan: T ? plan(1) : null, state: state() }); }
+      // ---- 결투
+      dload(m) { const D = CC.Duel; duel = new D.Copy(); dp = []; if (m.saved) { D.thaw(duel, m.saved); dp = pairsIn(m.saved.dp); } post({ type: 'dready', fighter: D.freeze(duel) }); },
+      dround(m) { // 한 판 끝: 배우기 전의 분신과 남들을 같은 상대와 붙여 보고 나서 배움
+        const D = CC.Duel, A = D.makeArena(m.arena), foe = D.fromFrozen(m.foe || D.freeze(duel)), knew = duel.rounds > 0, was = D.fromFrozen(D.freeze(duel)), sims = (mk, n, s) => Array.from({ length: n }, (_, i) => D.fight(A, mk, (M, j) => foe.fighter(M, j, s + i * 3), s + i).sum), S = 40 + m.no * 17, mine = m.log.sum, own = sims((M, j) => was.fighter(M, j, S + M.f.length * 7 + (seedN++)), 8, S);
+        dp.push({ mine, own, knew, all: Array.from({ length: 14 }, (_, k) => { const q = D.randomStyle(CC.rng(k * 31 + 7)); return D.meanSum(sims((M, j) => new D.Planner(M, j, q, CC.rng(k + S)), 2, S + k)); }) }); if (dp.length > 5) dp.shift(); const use = knew ? dp.filter(p => p.knew) : dp.slice(-1), W = l => l.map(o => Object.assign({ n: 1 }, o)), a = D.meanSum(use.map(p => p.mine)), b = D.meanSum(use.flatMap(p => p.own)), gap = D.gap(a, b), rest = use[0].all.map((_, k) => D.gap(a, D.meanSum(W(use.map(p => p.all[k]))))), others = mean(rest), pair = use.length > 1 ? mean(use.map((p, i) => D.gap(p.mine, use[(i + 1) % use.length].mine))) : .8, me = clamp(pair * .38, .15, .3), score = { like: CC.likeness(gap, others, me), gap, others, self: me, rank: 1 + rest.filter(v => v < gap).length, of: rest.length + 1, knew };
+        duel.add(m.log).learn({ seed: m.no }); const F = D.freeze(duel), now = D.fromFrozen(F), c = D.meanSum(sims((M, j) => now.fighter(M, j, seedN++), 6, S + 500)); post({ type: 'dround', score, fighter: F, items: D.describe(D.meanSum(duel.logs.slice(-4).map(l => l.sum)), c, dp.flatMap(p => p.all)), saved: Object.assign(D.save(duel), { dp: dp.map(p => ({ mine: tidy(p.mine), own: [tidy(sumUp(p.own))], knew: p.knew, all: p.all.map(tidy) })) }) });
+      },
+      forget() { copy = new CC.Copy(); if (CC.Duel) { duel = new CC.Duel.Copy(); dp = []; } self = {}; pairs = {}; before = null; post({ type: 'forgot', plan: T ? plan(1) : null, state: state() }); }
     };
     return m => act[m.cmd](m);
   };
@@ -45,6 +53,10 @@ CC_PART(function (root) {
   CC.thaw = (c, o, get) => { if (!o || o.ver !== 1) throw new Error('분신 파일이 아니에요'); const d = CC.unpackWeights(o.w); if (d.length !== c.w.length) throw new Error('다른 판의 분신이에요'); const num = (v, a, b, e) => Number.isFinite(+v) ? CC.clamp(+v, a, b) : e; c.z = Float32Array.from(o.z.slice(0, CC.STYLE), v => num(v, -9, 9, 0)); c.w = c.base.map((v, i) => v + num(d[i], -9, 9, 0)); c.sd = { d: num(o.sd.d, .02, .45, .16), v: num(o.sd.v, .03, .8, .2) }; c.corr = num(o.corr, .5, .97, .95); c.heavy = (o.heavy || []).slice(0, 90).map(v => num(v, .2, 3, 1)); if (!c.heavy.length) c.heavy = [1]; c.seen = num(o.seen, 0, 1e6, 0); c.metres = num(o.metres, 0, 1e9, 0); c.confidence = c.seen;
     for (const k of Object.keys(o.mem || {}).slice(-16)) { const M = o.mem[k], T = get(clean(M.s)), a = u8(M.d, .01), b = u8(M.v, .01), h = u8(M.h, .012); if (a.length === T.m && b.length === T.m && h.length === T.m) c.mem[T.id] = { T, d: a, v: b, slip: h }; } for (const L of (o.laps || []).slice(-14)) { const T = get(clean(L.s)), q = { T, d: u8(L.d, .0125), v: u8(L.v, .035), slip: u8(L.h, .016), w: u8(L.w, .01) }; if (q.d.length === T.m) { q.n = q.w.reduce((a, v) => a + (v > 0 ? 1 : 0), 0); c.laps.push(q); } } return c; };
 
+  if (CC.Duel) { const D = CC.Duel, N = D.net, num = (v, a, b, e) => Number.isFinite(+v) ? CC.clamp(+v, a, b) : e;
+    D.save = (c, light) => ({ ver: 1, z: Array.from(c.z, v => +v.toFixed(3)), w: CC.packWeights(c.w.map((v, i) => v - c.base[i])), hand: c.hand, top: c.top, rounds: c.rounds, logs: light ? [] : c.logs.slice(-5).map(L => ({ X: i8(L.X.flatMap(x => Array.from(x)), .016), Y: L.Y.map(y => y.join('')).join(''), sum: L.sum, loads: L.loads, eye: i8(L.eye.flatMap(e => [e[0], e[1] / 3.2, e[2] / 6, e[3] / .8, e[4] / 3.2, e[5] > 8 ? 1.2 : e[5] / 3.2, e[6] / 1.3]), .0095) })) });
+    D.thaw = (c, o) => { if (!o || o.ver !== 1) throw new Error('결투 분신이 아니에요'); const d = CC.unpackWeights(o.w); if (d.length !== c.w.length) throw new Error('다른 판의 분신이에요'); c.w = c.base.map((v, i) => v + num(d[i], -9, 9, 0)); c.z = Float32Array.from(o.z.slice(0, N.Z), v => num(v, -9, 9, 0)); const h = o.hand || {}, R = { K: [1.5, 25, 7.5], lag: [.03, .3, .15], V: [-.3, 1.5, .55], off: [-.1, .1, 0], noise: [.08, 3, .55], corr: [0, .97, .8], max: [3, 26, 9], pitch: [-.1, .12, 0], pn: [.004, .08, .02], seek: [0, 1, .6] }; for (const k in R) c.hand[k] = num(h[k], ...R[k]); c.top = o.top == null ? null : num(o.top, 0, 24, 24); c.rounds = num(o.rounds, 0, 1e6, 0); for (const L of (o.logs || []).slice(-6)) { const X = u8(L.X, .016), n = Math.floor(X.length / N.F), E = u8(L.eye, .0095), Y = String(L.Y); if (Y.length !== n * 5) continue; c.logs.push({ X: Array.from({ length: n }, (_, i) => X.slice(i * N.F, (i + 1) * N.F)), Y: Array.from({ length: n }, (_, i) => [0, 1, 2, 3, 4].map(k => +Y[i * 5 + k] || 0)), eye: Array.from({ length: Math.floor(E.length / 7) }, (_, i) => { const e = E.subarray(i * 7, i * 7 + 7); return [e[0] > .5 ? 1 : 0, e[1] * 3.2, e[2] * 6, e[3] * .8, e[4] * 3.2, e[5] > 1.1 ? 9 : e[5] * 3.2, e[6] * 1.3]; }), sum: L.sum, loads: (L.loads || []).map(v => num(v, 0, 24, 0)) }); } return c; };
+  }
   // 페이지가 이 파일들의 글자를 그대로 담은 blob으로 워커를 띄우면 여기로 들어옵니다.
   if (root.CC_IS_WORKER) { const go = CC.makeCoach(m => root.postMessage(m)); root.onmessage = e => { try { go(e.data); } catch (x) { root.postMessage({ type: 'error', cmd: e.data.cmd, message: String(x && x.message || x) }); } }; }
 });

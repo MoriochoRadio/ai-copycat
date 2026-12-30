@@ -4,7 +4,6 @@ CC_PART(function (root) {
   const CC = root.CC, clamp = CC.clamp;
   const KO = [-60, -40, -25, -12, 0, 10, 20, 32, 46, 64, 86, 115, 155], LO = [-36, -18, 0, 18, 38, 70], VO = [-40, -18, 0, 18, 38, 66, 100, 150];
   const F = CC.FEATS = KO.length + LO.length + VO.length + 3, Z = CC.STYLE = 8, H = 48, O = 3, IN = F + Z; CC.LV = .25;
-  CC.WEIGHTS = IN * H + H + H * H + H + H * O + O;
   // 길 모양을 숫자 30개로. 앞뒤의 굽은 정도, 완만한 줄, 한계 속도, 오르막
   CC.features = function (T) {
     if (T.feats) return T.feats; const m = T.m, X = new Float32Array(m * F), kb = [CC.blur(T.k, 2), CC.blur(T.k, 5)], at = (a, i, o) => a[((i * 2 + Math.round(o / T.ds)) % T.n + T.n) % T.n];
@@ -15,20 +14,24 @@ CC_PART(function (root) {
     T.feats = X; T.vm = Float64Array.from({ length: m }, (_, i) => T.vmax[i * 2]); T.hm = Float64Array.from({ length: m }, (_, i) => T.hw[i * 2]); return X;
   };
   CC.mirrorRow = function (X, p, Y, q) { for (let i = 0; i < F; i++) Y[q + i] = i < KO.length + LO.length ? -X[p + i] : X[p + i]; };
-  CC.newWeights = function (r) { const w = new Float32Array(CC.WEIGHTS), g = CC.gauss; let p = 0; const fill = (a, b, s) => { for (let i = 0; i < a * b; i++) w[p++] = g(r) * s / Math.sqrt(a); p += b; }; fill(IN, H, 1); fill(H, H, 1); fill(H, O, .3); return w; };
-  // 앞으로 계산. h1, h2는 중간값(학습 때 씀)
-  function forward(w, x, xp, z, zp, h1, h2, y) {
-    let p = 0; for (let j = 0; j < H; j++) h1[j] = w[IN * H + j]; for (let i = 0; i < IN; i++) { const v = i < F ? x[xp + i] : z[zp + i - F]; if (v) for (let j = 0; j < H; j++) h1[j] += v * w[p + j]; p += H; } p += H; for (let j = 0; j < H; j++) h1[j] = Math.tanh(h1[j]);
-    const b2 = p + H * H; for (let j = 0; j < H; j++) h2[j] = w[b2 + j]; for (let i = 0; i < H; i++) { const v = h1[i]; for (let j = 0; j < H; j++) h2[j] += v * w[p + j]; p += H; } p += H; for (let j = 0; j < H; j++) h2[j] = Math.tanh(h2[j]);
-    for (let k = 0; k < O; k++) { let s = w[p + H * O + k]; for (let i = 0; i < H; i++) s += h2[i] * w[p + i * O + k]; y[k] = s; }
-  }
-  function backward(w, g, x, xp, z, zp, h1, h2, e, gz, gzp, d1, d2) { // e = 출력의 기울기
-    const pO = IN * H + H + H * H + H, p2 = IN * H + H; for (let k = 0; k < O; k++) g[pO + H * O + k] += e[k];
-    for (let i = 0; i < H; i++) { let s = 0; const v = h2[i], q = pO + i * O; for (let k = 0; k < O; k++) { s += e[k] * w[q + k]; g[q + k] += e[k] * v; } d2[i] = s * (1 - v * v); g[p2 + H * H + i] += d2[i]; }
-    for (let i = 0; i < H; i++) { let s = 0; const v = h1[i], q = p2 + i * H; for (let j = 0; j < H; j++) { s += d2[j] * w[q + j]; g[q + j] += d2[j] * v; } d1[i] = s * (1 - v * v); g[IN * H + i] += d1[i]; }
-    for (let i = 0; i < IN; i++) { const q = i * H; if (i < F) { const v = x[xp + i]; for (let j = 0; j < H; j++) g[q + j] += d1[j] * v; } else { const v = z[zp + i - F]; let s = 0; for (let j = 0; j < H; j++) { g[q + j] += d1[j] * v; s += d1[j] * w[q + j]; } if (gz) gz[gzp + i - F] += s; } }
-  }
-  CC.net = { forward, backward, H, O, F, Z, IN };
+  // 입력 F개와 성격 숫자 Z개를 받는 작은 신경망. 레이싱과 결투가 크기만 달리해서 같이 씀
+  CC.makeNet = function (F, Z, H, O) {
+    const IN = F + Z;
+    // 앞으로 계산. h1, h2는 중간값(학습 때 씀)
+    function forward(w, x, xp, z, zp, h1, h2, y) {
+      let p = 0; for (let j = 0; j < H; j++) h1[j] = w[IN * H + j]; for (let i = 0; i < IN; i++) { const v = i < F ? x[xp + i] : z[zp + i - F]; if (v) for (let j = 0; j < H; j++) h1[j] += v * w[p + j]; p += H; } p += H; for (let j = 0; j < H; j++) h1[j] = Math.tanh(h1[j]);
+      const b2 = p + H * H; for (let j = 0; j < H; j++) h2[j] = w[b2 + j]; for (let i = 0; i < H; i++) { const v = h1[i]; for (let j = 0; j < H; j++) h2[j] += v * w[p + j]; p += H; } p += H; for (let j = 0; j < H; j++) h2[j] = Math.tanh(h2[j]);
+      for (let k = 0; k < O; k++) { let s = w[p + H * O + k]; for (let i = 0; i < H; i++) s += h2[i] * w[p + i * O + k]; y[k] = s; }
+    }
+    function backward(w, g, x, xp, z, zp, h1, h2, e, gz, gzp, d1, d2) { // e = 출력의 기울기
+      const pO = IN * H + H + H * H + H, p2 = IN * H + H; for (let k = 0; k < O; k++) g[pO + H * O + k] += e[k];
+      for (let i = 0; i < H; i++) { let s = 0; const v = h2[i], q = pO + i * O; for (let k = 0; k < O; k++) { s += e[k] * w[q + k]; g[q + k] += e[k] * v; } d2[i] = s * (1 - v * v); g[p2 + H * H + i] += d2[i]; }
+      for (let i = 0; i < H; i++) { let s = 0; const v = h1[i], q = p2 + i * H; for (let j = 0; j < H; j++) { s += d2[j] * w[q + j]; g[q + j] += d2[j] * v; } d1[i] = s * (1 - v * v); g[IN * H + i] += d1[i]; }
+      for (let i = 0; i < IN; i++) { const q = i * H; if (i < F) { const v = x[xp + i]; for (let j = 0; j < H; j++) g[q + j] += d1[j] * v; } else { const v = z[zp + i - F]; let s = 0; for (let j = 0; j < H; j++) { g[q + j] += d1[j] * v; s += d1[j] * w[q + j]; } if (gz) gz[gzp + i - F] += s; } }
+    }
+    const N = { forward, backward, F, Z, H, O, IN, size: IN * H + H + H * H + H + H * O + O }; N.fresh = r => { const w = new Float32Array(N.size), g = CC.gauss; let p = 0; const fill = (a, b, s) => { for (let i = 0; i < a * b; i++) w[p++] = g(r) * s / Math.sqrt(a); p += b; }; fill(IN, H, 1); fill(H, H, 1); fill(H, O, .3); return w; }; return N;
+  };
+  CC.net = CC.makeNet(F, Z, H, O); const forward = CC.net.forward, backward = CC.net.backward; CC.WEIGHTS = CC.net.size; CC.newWeights = CC.net.fresh;
   CC.Adam = class { constructor(n) { this.m = new Float32Array(n); this.v = new Float32Array(n); this.t = 0; } step(w, g, lr, n) { this.t++; const a = 1 - Math.pow(.9, this.t), b = 1 - Math.pow(.999, this.t), m = this.m, v = this.v; for (let i = 0; i < w.length; i++) { const q = g[i] * n; m[i] += (q - m[i]) * .1; v[i] += (q * q - v[i]) * .001; w[i] -= lr * (m[i] / a) / (Math.sqrt(v[i] / b) + 1e-7); } } };
   const huber = (e, c) => e > c ? c : e < -c ? -c : e, sig = v => 1 / (1 + Math.exp(-v)); CC.sig = sig;
 

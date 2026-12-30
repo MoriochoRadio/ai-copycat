@@ -2,10 +2,10 @@
 const { JSDOM, VirtualConsole } = require('jsdom'), fs = require('fs'), path = require('path'), { Worker: NodeWorker } = require('worker_threads'), { createCanvas, Path2D } = require('@napi-rs/canvas');
 const ROOT = path.join(__dirname, '..'), opened = new Set();
 module.exports = function open(opt) {
-  const o = Object.assign({ width: 640, height: 400, workers: true, webgl: true, store: {} }, opt), errors = [], vc = new VirtualConsole(), skip = /Could not load link|Not implemented|EXT_|WEBGL_|resized from|WebGL 1|deprecated/;
-  vc.on('jsdomError', e => { if (!skip.test(e.message)) errors.push(e.message + ' ' + (e.detail && e.detail.stack || '')); }); for (const k of ['error', 'warn']) vc.on(k, (...a) => { if (!skip.test(a.join(' ')) && !/평면으로 그립니다/.test(a.join(' '))) errors.push(k + ' ' + a.map(x => x && x.stack || x).join(' ')); });
+  const o = Object.assign({ width: 640, height: 400, workers: true, webgl: true, store: {}, query: '' }, opt), errors = [], vc = new VirtualConsole(), skip = /Could not load link|Not implemented|EXT_|WEBGL_|resized from|WebGL 1|deprecated/;
+  vc.on('jsdomError', e => { if (!skip.test(e.message)) errors.push(e.message + ' ' + ((e.detail || e.cause || {}).stack || '')); }); for (const k of ['error', 'warn']) vc.on(k, (...a) => { if (!skip.test(a.join(' ')) && !/평면으로 그립니다/.test(a.join(' '))) errors.push(k + ' ' + a.map(x => x && x.stack || x).join(' ')); });
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').replace(/<link[^>]+(stylesheet|preconnect)[^>]*>/g, ''), srcs = [...html.matchAll(/<script src="([^"?]+)/g)].map(m => m[1]);
-  const dom = new JSDOM(html.replace(/<script src="[^"]+"><\/script>/g, ''), { url: 'https://example.test/', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: vc }), w = dom.window;
+  const dom = new JSDOM(html.replace(/<script src="[^"]+"><\/script>/g, ''), { url: 'https://example.test/' + o.query, runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: vc }), w = dom.window;
   const gl = o.webgl ? require('gl')(o.width, o.height, { preserveDrawingBuffer: true, antialias: true, alpha: true }) : null;
   w.HTMLCanvasElement.prototype.getContext = function (k) { if (k === '2d') { if (!this.__c || this.__c.width !== this.width || this.__c.height !== this.height) { this.__c = createCanvas(this.width, this.height); this.__g = this.__c.getContext('2d'); const di = this.__g.drawImage.bind(this.__g); this.__g.drawImage = (c, ...a) => di(c && c.__c ? c.__c : c, ...a); } return this.__g; } if (!gl || this.id !== 'view') return null; gl.canvas = this; return gl; };
   if (gl) { // headless-gl에 없는 반정밀도 텍스처를 부동소수점으로 대신하고, 캔버스를 픽셀로 넘김
