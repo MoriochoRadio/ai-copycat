@@ -60,7 +60,7 @@
   function learned(r, m) { // 일꾼이 한 바퀴를 재고 배운 뒤
     if (m.type === 'lap') { S.copy = m.saved; if (m.score) { r.last = m.score; if (m.score.knew) { S.scores.push(+m.score.like.toFixed(3)); S.scores = S.scores.slice(-60); r.scores.push(m.score.like); } } if (m.quiz && r.kind) { const q = m.quiz; S.quiz.push({ spec: r.spec, mine: thin(q.mine), copy: thin(q.copy) }); S.quiz = S.quiz.slice(-5); } A.day(); save(); }
     if (A.race !== r) return; r.sent--; if (r.pilot && !r.other && !r.over) { r.pilot.plan = m.plan; r.seed = m.seed; } r.usual = m.plan.mean;
-    if (!r.other) { round(); if (r.it) A.stage.car(1, clone()); $('hLike').textContent = S.scores.length ? pct(like()) : '0%'; note(`${S.laps}바퀴 배움`); A.sound.stick(); toast(m.score && m.score.knew ? `${m.no}바퀴째를 배웠어요. 닮은 정도 ${pct(like())}` : '첫 바퀴를 배웠어요. 이제 분신이 나처럼 달려 볼 거예요'); } if (r.over) result(r);
+    if (!r.other) { round(); if (r.it) A.stage.car(1, clone()); $('hLike').textContent = S.scores.length ? pct(like()) : '0%'; note(`${S.laps}바퀴 배움`); A.sound.stick(); toast(m.odd ? `평소와 다르게 달렸네요. 분신이 다시 맞춰 보고 있어요. 닮은 정도 ${pct(like())}` : m.score && m.score.knew ? `${m.no}바퀴째를 배웠어요. 닮은 정도 ${pct(like())}` : '첫 바퀴를 배웠어요. 이제 분신이 나처럼 달려 볼 거예요'); } if (r.over) result(r);
   }
   A.light = c => c && Object.assign({}, c, { laps: [] }); // 버릇만 남기고 바퀴 기록은 뺌
   const lightF = c => c && Object.assign({}, c, { logs: [], dp: [] });

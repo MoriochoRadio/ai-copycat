@@ -48,10 +48,16 @@ CC_PART(function (root) {
     add(T, r, live) {
       CC.features(T); const m = T.m, L = { T, d: new Float32Array(m), v: new Float32Array(m), slip: new Float32Array(m), w: new Float32Array(m), live: !!live }; let n = 0;
       for (let i = 0; i < m; i++) { if (!(r.w[i] > 0) || !(r.v[i] > 1)) continue; const off = r.v[i] < T.vm[i] * .3 || Math.abs(r.rel[i]) > 1.2 ? .1 : Math.abs(r.d[i]) > T.hm[i] + 1.2 ? .5 : 1; L.d[i] = clamp(r.d[i] / T.hm[i], -1.5, 1.5); L.v[i] = clamp(Math.log(r.v[i] / T.vm[i]) / CC.LV, -4, 2); L.slip[i] = clamp(r.beta[i] / .35, -2, 2); L.w[i] = off * r.w[i]; n++; }
-      if (this.laps.length && this.laps[this.laps.length - 1].live) this.laps.pop(); L.n = n; if (n > 3) this.laps.push(L); if (this.laps.length > KEEP) this.laps.shift();
+      if (this.laps.length && this.laps[this.laps.length - 1].live) this.laps.pop(); L.n = n; if (!live) this.shift(L); if (n > 3) this.laps.push(L); if (this.laps.length > KEEP) this.laps.shift();
       if (!live) { this.seen += n / m; this.metres += n * T.dm; } this.confidence = this.seen + (live ? n / m : 0); return this;
     }
-    rows() { const R = [], now = this.laps.length; this.laps.forEach((L, j) => { const age = Math.pow(.84, now - 1 - j); for (let i = 0; i < L.T.m; i++) if (L.w[i] > 0) R.push([L, i, age * L.w[i]]); }); return R; }
+    // 사람은 늘 그대로가 아님. 평소 흔들리는 폭보다 훨씬 다르게 달렸으면 예전 바퀴를 덜 믿음
+    shift(L) {
+      const M = this.mem[L.T.id]; if (!M || this.seen < 1.5 || L.n < L.T.m * .8) return; const P = this.raw(L.T); let d = 0, v = 0, n = 0; for (let i = 0; i < L.T.m; i++) if (L.w[i] > .5) { d += Math.abs(L.d[i] - P.d[i] - M.d[i]); v += Math.abs(L.v[i] - P.v[i] - M.v[i]); n++; } if (!n) return;
+      this.odd = Math.sqrt(((d / n / (this.sd.d * .8 + .02)) ** 2 + (v / n / (this.sd.v * .8 + .03)) ** 2) / 2); const k = this.odd > 1.45 ? clamp((1.45 / this.odd) ** 3, .12, 1) : 1; for (const q of this.laps) q.k = (q.k == null ? 1 : q.k) * k;
+    }
+    age(j, f) { const q = this.laps[j].k; return Math.pow(f, this.laps.length - 1 - j) * (q == null ? 1 : q); }
+    rows() { const R = []; this.laps.forEach((L, j) => { const age = this.age(j, .84); for (let i = 0; i < L.T.m; i++) if (L.w[i] > 0) R.push([L, i, age * L.w[i]]); }); return R; }
     // 배우기: 1) 성격 숫자 여덟 개 2) 신경망 전체를 조금 3) 이 길에서만의 버릇
     learn(o) {
       o = Object.assign({ styleSteps: 50, fineSteps: 90, batch: 192, seed: 1 }, o); const R = this.rows(); if (R.length < 6) return this; const r = CC.rng(o.seed * 977 + R.length), B = Math.min(o.batch, R.length), x = CC.net, h1 = new Float32Array(H), h2 = new Float32Array(H), y = new Float32Array(O), e = new Float32Array(O), d1 = new Float32Array(H), d2 = new Float32Array(H);
@@ -69,7 +75,7 @@ CC_PART(function (root) {
     }
     raw(T) { const X = CC.features(T), m = T.m, h1 = new Float32Array(H), h2 = new Float32Array(H), y = new Float32Array(O), P = { d: new Float32Array(m), v: new Float32Array(m), slip: new Float32Array(m) }; for (let i = 0; i < m; i++) { forward(this.w, X, i * F, this.z, 0, h1, h2, y); P.d[i] = y[0]; P.v[i] = y[1]; P.slip[i] = y[2]; } return P; }
     remember() { // 이 길에서 신경망의 짐작과 늘 어긋나는 만큼을 따로 외우고, 바퀴마다 흔들리는 폭도 잼
-      const by = {}; this.laps.forEach((L, j) => { (by[L.T.id] = by[L.T.id] || { T: L.T, laps: [] }).laps.push([L, Math.pow(.8, this.laps.length - 1 - j)]); }); let sd = 0, sv = 0, sw = 0, c1 = 0, c0 = 0; const heavy = [];
+      const by = {}; this.laps.forEach((L, j) => { (by[L.T.id] = by[L.T.id] || { T: L.T, laps: [] }).laps.push([L, this.age(j, .8)]); }); let sd = 0, sv = 0, sw = 0, c1 = 0, c0 = 0; const heavy = [];
       for (const id in by) {
         const T = by[id].T, m = T.m, P = this.raw(T), M = this.mem[id] = { T }; for (const f of ['d', 'v', 'slip']) {
           const num = new Float64Array(m), den = new Float64Array(m); for (const [L, a] of by[id].laps) for (let i = 0; i < m; i++) if (L.w[i] > 0) { const w = a * L.w[i]; num[i] += w * clamp(L[f][i] - P[f][i], -1.2, 1.2); den[i] += w; }

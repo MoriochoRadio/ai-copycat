@@ -1,0 +1,5 @@
+// 도중에 사람이 바뀌면 분신이 얼마나 빨리 따라오나. node tools/trial-change.cjs race careful late / duel camper rusher
+const CC = require('./load.cjs'), D = CC.Duel, [kind, a, b] = process.argv.slice(2), got = [], coach = CC.makeCoach(m => got.push(m)), out = [], add = () => out.push((got[got.length - 1].score.like * 100).toFixed(0));
+if (kind === 'duel') { coach({ cmd: 'dload' }); let foe = got[got.length - 1].fighter; for (let n = 1; n <= 16; n++) { const F = D.fromFrozen(foe), arena = 1 + n % 3, log = D.fight(D.makeArena(arena), (M, i) => new D.Person(M, i, D.PEOPLE[n < 7 ? a : b], CC.rng(n)), (M, i) => F.fighter(M, i, n), n); coach({ cmd: 'dround', log, arena, foe, no: n }); foe = got[got.length - 1].fighter; add(); } }
+else { const spec = { seed: 6, theme: 1, hills: 1.6 }, T = CC.makeTrack(spec), run = (k, n, s) => CC.drive(T, c => new CC.Person(c, CC.PEOPLE[k], CC.rng(s)), n); coach({ cmd: 'load' }); coach({ cmd: 'track', spec, seed: 1 }); coach({ cmd: 'start' }); [...run(a, 5, 5), ...run(b, 11, 6)].forEach((r, i) => { coach({ cmd: 'lap', r, no: i + 1, seed: i }); add(); }); }
+console.log(kind, a, b, out.join(' '));
