@@ -142,7 +142,7 @@
 
   // ---- 작은 지도
   let mapC, mapT; function drawMap() { const T = A.T, c = mapC = CC.canvas(280, 280), g = c.getContext('2d'); let a = 1e9, b = 1e9, x = -1e9, y = -1e9; for (let i = 0; i < T.n; i++) { a = Math.min(a, T.x[i]); b = Math.min(b, T.z[i]); x = Math.max(x, T.x[i]); y = Math.max(y, T.z[i]); } const k = 248 / Math.max(x - a, y - b), ox = 140 - (a + x) / 2 * k, oy = 140 - (b + y) / 2 * k; mapT = [k, ox, oy]; g.lineJoin = 'round'; for (const [w, s] of [[21, '#16264c'], [13, '#fbfdfe']]) { g.lineWidth = w; g.strokeStyle = s; g.beginPath(); for (let i = 0; i <= T.n; i += 2) g.lineTo(T.x[i % T.n] * k + ox, T.z[i % T.n] * k + oy); g.closePath(); g.stroke(); } }
-  function map(r) { const c = $('hMap'), g = c.getContext('2d'), [k, x, y] = mapT; g.clearRect(0, 0, 280, 280); g.drawImage(mapC, 0, 0); for (const [p, s] of [[r.it, '#7c8ba6'], [r.me, livery().a === '#f4f6f8' ? livery().base : livery().a]]) { if (!p) continue; g.beginPath(); g.arc(p.x * k + x, p.z * k + y, 13, 0, 7); g.fillStyle = s; g.fill(); g.lineWidth = 5; g.strokeStyle = '#16264c'; g.stroke(); } }
+  function map(r) { const c = $('hMap'), g = c.getContext('2d'), [k, x, y] = mapT; g.clearRect(0, 0, 280, 280); g.drawImage(mapC, 0, 0); for (const [p, s] of [[r.it, '#7c8ba6'], [r.me, livery().base === '#f4f6f8' ? livery().a : livery().base]]) { if (!p) continue; g.beginPath(); g.arc(p.x * k + x, p.z * k + y, 13, 0, 7); g.fillStyle = s; g.fill(); g.lineWidth = 5; g.strokeStyle = '#16264c'; g.stroke(); } }
 
   // ---- 매 화면
   function frame(now) {
