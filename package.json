@@ -4,7 +4,18 @@
   "private": true,
   "description": "플레이할수록 나를 닮아 가는 AI와 겨루는 3D 웹 게임",
   "scripts": {
-    "start": "npx http-server . -p 8080 -c-1"
+    "start": "npx http-server . -p 8080 -c-1",
+    "test": "node --test tests/*.test.cjs",
+    "test:quick": "node --test tests/sim.test.cjs tests/learn.test.cjs",
+    "trial": "node tools/trial.cjs",
+    "trial:duel": "node tools/trial-arena.cjs",
+    "train:race": "node tools/train-base.cjs 320 9000",
+    "train:duel": "node tools/train-arena.cjs 260 6000"
   },
-  "devDependencies": { "@napi-rs/canvas": "1.2.1", "gl": "8.1.6", "jsdom": "31.3.0", "three": "0.160.0" }
+  "devDependencies": {
+    "@napi-rs/canvas": "1.2.1",
+    "gl": "8.1.6",
+    "jsdom": "31.3.0",
+    "three": "0.160.0"
+  }
 }

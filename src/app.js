@@ -23,7 +23,7 @@
   function quality() { const q = S.opt.quality; if (q !== 'auto') return +q; if (matchMedia('(pointer: coarse)').matches) return 0; let n = ''; try { const c = document.createElement('canvas').getContext('webgl'), e = c.getExtension('WEBGL_debug_renderer_info'); n = c.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : c.RENDERER); const x = c.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (_) { } return /NVIDIA|GeForce|Radeon (RX|Pro)|Apple M/i.test(n) ? 2 : /SwiftShader|llvmpipe|Software|Basic Render/i.test(n) ? 0 : 1; }
   function build() {
     if (A.stage) { A.stage.dispose(); const c = $('view'), n = c.cloneNode(); c.replaceWith(n); } const c = $('view'); try { A.stage = new CC.Stage(c, { quality: quality() }); A.flat = false; } catch (e) { console.warn('3D를 켤 수 없어 평면으로 그립니다'); const n = c.cloneNode(); c.replaceWith(n); A.stage = new CC.FlatStage(n); A.flat = true; }
-    fit(); if (A.T) A.stage.world(A.T);
+    document.body.classList.toggle('flat', A.flat); fit(); if (A.T) A.stage.world(A.T);
   }
   const fit = () => { A.stage.size(innerWidth, innerHeight); };
   const setMode = m => { A.mode = m; document.body.dataset.mode = m; A.input.live = m === 'race'; if (m !== 'race') { A.input.clear(); A.sound.quiet(); } };
