@@ -1,0 +1,10 @@
+{
+  "name": "ai-copycat",
+  "version": "1.0.0",
+  "private": true,
+  "description": "플레이할수록 나를 닮아 가는 AI와 겨루는 3D 웹 게임",
+  "scripts": {
+    "start": "npx http-server . -p 8080 -c-1"
+  },
+  "devDependencies": { "@napi-rs/canvas": "1.2.1", "gl": "8.1.6", "jsdom": "31.3.0", "three": "0.160.0" }
+}
